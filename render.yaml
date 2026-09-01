@@ -41,8 +41,4 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        fromService:
-          type: web
-          name: ai-commerce-backend
-          property: url
-          append: /api
+        sync: false
