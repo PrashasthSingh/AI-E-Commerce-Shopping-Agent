@@ -1,0 +1,20 @@
+{
+  "name": "ai-commerce-backend",
+  "version": "1.0.0",
+  "description": "Secure AI Commerce Backend with Policy Engine, Ranking Engine, Audit Trail, and Razorpay Integration",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node scratch/test_backend.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-async-errors": "^3.1.1",
+    "razorpay": "^2.9.2",
+    "sqlite3": "^5.1.7"
+  }
+}
