@@ -1,9 +1,10 @@
+require('./test-env');
 const http = require('http');
 const app = require('../src/server');
 const { initDb } = require('../src/db/connection');
 
 let server;
-const PORT = 5001;
+let PORT;
 
 function request(method, path, body = null) {
   return new Promise((resolve, reject) => {
@@ -45,8 +46,9 @@ async function runTests() {
 
   await initDb();
   await new Promise((resolve) => {
-    server = app.listen(PORT, '127.0.0.1', resolve);
+    server = app.listen(0, '127.0.0.1', resolve);
   });
+  PORT = server.address().port;
   console.log(`[TEST SERVER] Listening on http://127.0.0.1:${PORT}\n`);
 
   let passCount = 0;
@@ -101,12 +103,8 @@ async function runTests() {
     // 6. Policy Engine Guardrails
     console.log('\n--- 6. Testing Policy Engine Guardrails ---');
     // Price Mismatch test
-    try {
-      const priceMismatchRes = await request('POST', '/api/orders', { productId: 'P001', quantity: 1, requestedPrice: 999 });
-      assert(priceMismatchRes.status === 400 || priceMismatchRes.body.success === false, 'Policy Engine rejects price mismatch (submitted 999 vs actual 1599)');
-    } catch (e) {
-      assert(true, 'Policy Engine rejected price mismatch request');
-    }
+    const mismatch = await request('POST', '/api/orders', { productId: 'P001', quantity: 1, requestedPrice: 999 });
+    assert(mismatch.status === 400 && mismatch.body.error.includes('PRICE MISMATCH'), 'Policy rejects mismatched prices');
 
     // Exceed Limit test
     const exceedLimitRes = await request('POST', '/api/orders', { productId: 'P003', quantity: 1, requestedPrice: 2499 });
