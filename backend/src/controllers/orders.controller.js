@@ -1,6 +1,11 @@
 const OrderService = require('../services/order.service');
 
 class OrdersController {
+  static async list(req, res) {
+    const orders = await OrderService.listRecent();
+    res.json({ success: true, orders });
+  }
+
   static async create(req, res) {
     const { productId, quantity, requestedPrice, userId } = req.body;
     const order = await OrderService.createOrder({ productId, quantity, requestedPrice, userId });

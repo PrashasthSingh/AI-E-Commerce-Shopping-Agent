@@ -9,6 +9,7 @@ import { api } from '../services/api';
 export function Shopping({ onViewAudit }) {
   const [prompt, setPrompt] = useState('');
   const [stage, setStage] = useState('idle'); // idle | thinking | recommendation | approval
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
   const [agentResponse, setAgentResponse] = useState(null);
@@ -25,7 +26,7 @@ export function Shopping({ onViewAudit }) {
 
   const handleSendPrompt = async (inputPrompt) => {
     const text = inputPrompt || prompt;
-    if (!text.trim()) return;
+    if (!text.trim() || busy || currentOrder || stage === 'approval') return;
 
     setError(null);
     setStage('thinking');
@@ -56,97 +57,79 @@ export function Shopping({ onViewAudit }) {
     }
   };
 
-  const handleProceedToApproval = () => {
-    setStage('approval');
+  const handleProceedToApproval = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (!currentOrder) {
+        const { id, price } = agentResponse.product;
+        const { order } = await api.createOrder({ productId: id, quantity: 1, requestedPrice: price });
+        setCurrentOrder(order);
+      }
+      setStage('approval');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleApproveOrder = async () => {
+    if (busy || !currentOrder) return;
+    setBusy(true);
     setError(null);
-    setPaymentStatus('processing');
-
     try {
-      let orderIdToApprove = currentOrder?.orderId;
-
-      // If order draft was not created during intent parsing, create order draft now
-      if (!orderIdToApprove && agentResponse?.product) {
-        const orderRes = await api.createOrder({
-          productId: agentResponse.product.id,
-          quantity: 1,
-          requestedPrice: agentResponse.product.price,
-        });
-        orderIdToApprove = orderRes.order.orderId;
-        setCurrentOrder({
-          orderId: orderRes.order.orderId,
-          amount: orderRes.order.amount,
-          status: orderRes.order.status,
-        });
+      if (currentOrder.status !== 'APPROVED') {
+        await api.approveOrder(currentOrder.orderId);
+        setCurrentOrder({ ...currentOrder, status: 'APPROVED' });
       }
-
-      if (!orderIdToApprove) {
-        throw new Error('No product selected for approval.');
-      }
-
-      // 1. Approve Order in backend
-      await api.approveOrder(orderIdToApprove);
-
-      // 2. Create Razorpay Payment Order
-      const paymentRes = await api.createPaymentOrder(orderIdToApprove);
-      setRazorpayOrder(paymentRes.paymentInfo);
+      const { paymentInfo } = await api.createPaymentOrder(currentOrder.orderId);
+      setRazorpayOrder(paymentInfo);
+      setPaymentStatus('processing');
     } catch (err) {
-      console.error('Payment approval error:', err);
-      setError(err.message || 'Approval failed');
-      setPaymentStatus('idle');
+      setError(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleRejectOrder = async () => {
-    if (currentOrder) {
-      try {
-        await api.rejectOrder(currentOrder.orderId);
-      } catch (e) {
-        // ignore
-      }
-    }
-    setStage('idle');
-    setPrompt('');
-    setAgentResponse(null);
-    setCurrentOrder(null);
-  };
-
-  const handleSimulatePaymentSuccess = async () => {
-    if (!currentOrder || !razorpayOrder) return;
-
+    if (busy) return;
+    setBusy(true);
     try {
-      await api.verifyPayment({
-        orderId: currentOrder.orderId,
-        razorpayOrderId: razorpayOrder.razorpayOrderId,
-        razorpayPaymentId: 'pay_test_' + Date.now(),
-        razorpaySignature: 'MOCK_SUCCESS_SIGNATURE',
-      });
-      setPaymentStatus('success');
+      if (currentOrder?.status === 'APPROVAL_REQUIRED') await api.rejectOrder(currentOrder.orderId);
+      handleReset();
     } catch (err) {
       setError(err.message);
-      setPaymentStatus('failure');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleSimulatePaymentFailure = async () => {
-    if (!currentOrder || !razorpayOrder) return;
-
+  const simulate = async (success) => {
+    if (!currentOrder || !razorpayOrder?.simulated || busy) return;
+    setBusy(true);
+    setError(null);
     try {
-      await api.verifyPayment({
+      const result = await api.verifyPayment({
         orderId: currentOrder.orderId,
         razorpayOrderId: razorpayOrder.razorpayOrderId,
         razorpayPaymentId: 'pay_test_' + Date.now(),
-        razorpaySignature: 'INVALID_SIGNATURE_MOCK',
+        razorpaySignature: success ? 'MOCK_SUCCESS_SIGNATURE' : 'INVALID_SIGNATURE_MOCK',
       });
-    } catch (e) {
-      // expected failure
+      setPaymentStatus(result.success && result.status === 'PAID' ? 'success' : 'failure');
+    } catch (err) {
+      setPaymentStatus('unknown');
+      setError(err.message);
+    } finally {
+      setBusy(false);
     }
-    setPaymentStatus('failure');
   };
 
   const handleReset = () => {
+    setError(null);
+    setRazorpayOrder(null);
     setStage('idle');
     setPrompt('');
     setAgentResponse(null);
@@ -200,7 +183,7 @@ export function Shopping({ onViewAudit }) {
               placeholder='e.g., "Find good wireless headphones under ₹2,000"'
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              disabled={stage === 'thinking'}
+              disabled={busy || !!currentOrder || stage === 'thinking' || stage === 'approval'}
               style={{
                 width: '100%',
                 background: 'transparent',
@@ -214,7 +197,7 @@ export function Shopping({ onViewAudit }) {
 
           <button
             type="submit"
-            disabled={!prompt.trim() || stage === 'thinking'}
+            disabled={busy || !prompt.trim() || stage === 'thinking' || stage === 'approval'}
             className="btn-primary"
             style={{ borderRadius: '14px', padding: '12px 24px' }}
           >
@@ -252,7 +235,7 @@ export function Shopping({ onViewAudit }) {
       {/* Stage 3: Recommendation Card */}
       {stage === 'recommendation' && agentResponse && (
         <div>
-          {agentResponse.action === 'NO_MATCH' ? (
+          {!agentResponse.product ? (
             <div className="glass-panel-glow animate-fade-in" style={{ padding: '28px', textAlign: 'center', margin: '0 auto 24px auto', maxWidth: '640px' }}>
               <p style={{ color: '#a5b4fc', fontSize: '1rem', lineHeight: '1.6' }}>{agentResponse.message}</p>
             </div>
@@ -260,10 +243,11 @@ export function Shopping({ onViewAudit }) {
             <RecommendationCard
               recommendation={agentResponse}
               onProceedToPurchase={handleProceedToApproval}
+              busy={busy}
             />
           )}
           <div style={{ textAlign: 'center', marginTop: '16px' }}>
-            <button onClick={handleReset} className="btn-secondary" style={{ fontSize: '0.85rem' }}>
+            <button disabled={busy} onClick={handleRejectOrder} className="btn-secondary" style={{ fontSize: '0.85rem' }}>
               <RefreshCw size={14} />
               Start New Search
             </button>
@@ -278,7 +262,8 @@ export function Shopping({ onViewAudit }) {
           product={agentResponse.product}
           onApprove={handleApproveOrder}
           onReject={handleRejectOrder}
-          isApproving={paymentStatus === 'processing'}
+          isApproving={busy}
+          spendingLimit={agentResponse.spendingLimit}
         />
       )}
 
@@ -288,9 +273,10 @@ export function Shopping({ onViewAudit }) {
         orderId={currentOrder?.orderId}
         amount={currentOrder?.amount || agentResponse?.product?.price}
         paymentInfo={razorpayOrder}
-        onSimulateSuccess={handleSimulatePaymentSuccess}
-        onSimulateFailure={handleSimulatePaymentFailure}
-        onViewAudit={() => { setPaymentStatus('idle'); onViewAudit(); }}
+        busy={busy}
+        onSimulateSuccess={() => simulate(true)}
+        onSimulateFailure={() => simulate(false)}
+        onViewAudit={() => onViewAudit(currentOrder?.orderId)}
         onClose={handleReset}
       />
     </div>

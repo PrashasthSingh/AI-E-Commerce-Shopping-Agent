@@ -34,14 +34,16 @@ class PolicyService {
     }
 
     // 3. Quantity limit?
-    if (quantity > env.maxItemQuantity) {
+    if (!Number.isSafeInteger(quantity) || quantity < 1) {
+      reasons.push('Quantity must be a positive integer.');
+    } else if (quantity > env.maxItemQuantity) {
       reasons.push(`Quantity (${quantity}) exceeds maximum limit per order (${env.maxItemQuantity}).`);
     } else {
       checks.quantityLimit = true;
     }
 
     // 4. Price Match Verification (Guard against stale or tampered AI price)
-    if (requestedPrice !== undefined && requestedPrice !== null && Math.abs(requestedPrice - product.price) > 0.01) {
+    if (requestedPrice !== undefined && (!Number.isFinite(requestedPrice) || requestedPrice !== product.price)) {
       reasons.push(`PRICE MISMATCH DETECTED: AI/Client sent ₹${requestedPrice}, but current catalog price is ₹${product.price}. Transaction blocked for price security.`);
     } else {
       checks.priceMatch = true;

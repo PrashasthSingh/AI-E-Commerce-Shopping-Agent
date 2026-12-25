@@ -2,11 +2,11 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const fs = require('fs');
 
-const dbPath = path.join(__dirname, '../../database.sqlite');
+const dbPath = process.env.NODE_ENV === 'test' ? ':memory:' : path.join(__dirname, '../../database.sqlite');
 const db = new sqlite3.Database(dbPath);
 
 // Promisified database helpers
-const run = (sql, params = []) => {
+const rawRun = (sql, params = []) => {
   return new Promise((resolve, reject) => {
     db.run(sql, params, function (err) {
       if (err) return reject(err);
@@ -15,7 +15,7 @@ const run = (sql, params = []) => {
   });
 };
 
-const get = (sql, params = []) => {
+const rawGet = (sql, params = []) => {
   return new Promise((resolve, reject) => {
     db.get(sql, params, (err, row) => {
       if (err) return reject(err);
@@ -24,7 +24,7 @@ const get = (sql, params = []) => {
   });
 };
 
-const all = (sql, params = []) => {
+const rawAll = (sql, params = []) => {
   return new Promise((resolve, reject) => {
     db.all(sql, params, (err, rows) => {
       if (err) return reject(err);
@@ -33,7 +33,7 @@ const all = (sql, params = []) => {
   });
 };
 
-const exec = (sql) => {
+const rawExec = (sql) => {
   return new Promise((resolve, reject) => {
     db.exec(sql, (err) => {
       if (err) return reject(err);
@@ -41,6 +41,33 @@ const exec = (sql) => {
     });
   });
 };
+
+// SQLite transactions belong to the connection. Queue whole transactions and
+// standalone queries together so other requests cannot join a pending commit.
+let tail = Promise.resolve();
+function enqueue(task) {
+  const result = tail.then(task);
+  tail = result.catch(() => {});
+  return result;
+}
+const run = (...args) => enqueue(() => rawRun(...args));
+const get = (...args) => enqueue(() => rawGet(...args));
+const all = (...args) => enqueue(() => rawAll(...args));
+const exec = (...args) => enqueue(() => rawExec(...args));
+
+function transaction(work) {
+  return enqueue(async () => {
+    await rawExec('BEGIN IMMEDIATE');
+    try {
+      const result = await work(rawRun);
+      await rawExec('COMMIT');
+      return result;
+    } catch (error) {
+      await rawExec('ROLLBACK');
+      throw error;
+    }
+  });
+}
 
 const seedInitialData = async () => {
   const products = [
@@ -100,4 +127,5 @@ module.exports = {
   all,
   exec,
   initDb,
+  transaction,
 };

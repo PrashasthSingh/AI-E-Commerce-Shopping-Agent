@@ -1,27 +1,29 @@
 import React, { useState, useEffect } from 'react';
-import { History, ShieldCheck, User, Bot, AlertTriangle, RefreshCw } from 'lucide-react';
+import { History, ShieldCheck, User, Bot, RefreshCw } from 'lucide-react';
 import { api } from '../services/api';
 
-export function Audit() {
+export function Audit({ initialOrderId = '' }) {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filterOrderId, setFilterOrderId] = useState('');
-
-  const fetchLogs = async () => {
-    setLoading(true);
-    try {
-      const data = await api.getAuditLogs(filterOrderId || null);
-      setLogs(data.logs || []);
-    } catch (err) {
-      console.error('Failed to fetch audit logs:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [filterOrderId, setFilterOrderId] = useState(initialOrderId);
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    fetchLogs();
-  }, [filterOrderId]);
+    let current = true;
+    api.getAuditLogs(filterOrderId.trim() || null)
+      .then(data => { if (current) setLogs(data.logs || []); })
+      .catch(err => { if (current) setError(err.message); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [filterOrderId, revision]);
+
+  const refresh = (id) => {
+    setFilterOrderId(id);
+    setError('');
+    setLoading(true);
+    setRevision(value => value + 1);
+  };
 
   const getActorBadge = (actor) => {
     switch (actor) {
@@ -56,7 +58,7 @@ export function Audit() {
           </p>
         </div>
 
-        <button onClick={fetchLogs} className="btn-secondary" style={{ padding: '10px 16px' }}>
+        <button onClick={() => refresh(filterOrderId)} className="btn-secondary" style={{ padding: '10px 16px' }}>
           <RefreshCw size={14} />
           Refresh
         </button>
@@ -67,9 +69,9 @@ export function Audit() {
         <span style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 600 }}>Filter by Order ID:</span>
         <input
           type="text"
-          placeholder="e.g. ORD_1788240236136"
+          placeholder="Paste an order ID"
           value={filterOrderId}
-          onChange={(e) => setFilterOrderId(e.target.value)}
+          onChange={(e) => refresh(e.target.value)}
           style={{
             background: 'rgba(15, 23, 42, 0.9)',
             border: '1px solid rgba(255, 255, 255, 0.1)',
@@ -81,14 +83,14 @@ export function Audit() {
           }}
         />
         {filterOrderId && (
-          <button onClick={() => setFilterOrderId('')} style={{ background: 'transparent', color: '#94a3b8', fontSize: '0.8rem' }}>
+          <button onClick={() => refresh('')} style={{ background: 'transparent', color: '#94a3b8', fontSize: '0.8rem' }}>
             Clear
           </button>
         )}
       </div>
 
       {/* Audit Timeline */}
-      {loading ? (
+      {error ? <p role="alert">{error}</p> : loading ? (
         <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
           Loading audit logs...
         </div>
@@ -113,7 +115,7 @@ export function Audit() {
                   )}
                 </div>
                 <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                  {new Date(log.created_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  {new Date(log.created_at.replace(' ', 'T') + 'Z').toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </span>
               </div>
 

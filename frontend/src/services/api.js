@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
 
 async function request(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;
@@ -17,7 +17,7 @@ async function request(endpoint, options = {}) {
   } catch (err) {
     console.error(`[API ERROR] ${options.method || 'GET'} ${endpoint}:`, err.message);
     if (err.message.includes('Failed to fetch') || err.name === 'TypeError') {
-      throw new Error('Backend server is offline or unreachable. Please start the backend server running on http://localhost:5000');
+      throw new Error(`Cannot reach the shopping API at ${BASE_URL}.`);
     }
     throw err;
   }
@@ -37,6 +37,7 @@ export const api = {
 
   // Order APIs
   createOrder: (params) => request('/orders', { method: 'POST', body: JSON.stringify(params) }),
+  getOrders: () => request('/orders'),
   getOrderById: (orderId) => request(`/orders/${orderId}`),
   approveOrder: (orderId) => request(`/orders/${orderId}/approve`, { method: 'POST' }),
   rejectOrder: (orderId) => request(`/orders/${orderId}/reject`, { method: 'POST' }),
@@ -46,5 +47,5 @@ export const api = {
   verifyPayment: (params) => request('/payments/verify', { method: 'POST', body: JSON.stringify(params) }),
 
   // Audit Logs API
-  getAuditLogs: (orderId) => request(orderId ? `/audit/order/${orderId}` : '/audit'),
+  getAuditLogs: (orderId) => request(orderId ? `/audit/order/${encodeURIComponent(orderId)}` : '/audit'),
 };

@@ -1,16 +1,11 @@
-# React + Vite
+# QuickCart frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 and Vite render the shopping, orders and audit views. Start the [API](../backend/README.md) first. From this directory run `npm ci` followed by `npm run dev`. Open [localhost:5173](http://localhost:5173).
 
-Currently, two official plugins are available:
+The default API base is `http://localhost:5000/api`. For a separate deployment set `VITE_API_URL` to the backend URL including `/api` before building. Never put private credentials in frontend variables.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `npm run lint -- --deny-warnings` checks React and JavaScript.
+- `npm run build` produces the static site in `dist/`.
+- `npm run preview` serves the built site for local review.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The [Chrome smoke test](../backend/scratch/checkout.browser.cjs) exercises the checkout simulator, order states and audit filtering. See the [workflow](../.github/workflows/shopping.yml) for its isolated API and browser setup.

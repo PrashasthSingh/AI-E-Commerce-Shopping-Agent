@@ -1,97 +1,20 @@
-# AI Commerce Backend
+# QuickCart API
 
-A production-grade, secure **Node.js + Express.js** backend architecture for an AI E-Commerce Shopping Agent.
+[Setup and walkthrough](../README.md) · [Order service](src/services/order.service.js) · [Payment service](src/services/payment.service.js)
 
-> **Core Philosophy**: *The AI Agent can search, rank, recommend, and create order drafts, but the Backend Server retains 100% authority over pricing, stock validation, policy limits, user approval gates, and payment execution.*
+Use Node.js 22. Run `npm ci` and `npm start` in this directory. Run `npm test` for the isolated HTTP smoke and regression suites.
 
----
+## Configuration
 
-## 🏗️ Architecture & Modules
+The defaults are port 5000, `MAX_TRANSACTION_LIMIT=2000` and `MAX_ITEM_QUANTITY=2`. Leave Razorpay variables unset for local simulation. The React simulator requires the demo configuration. If configuring the SDK separately, use only test credentials on the backend. SDK errors do not switch a provider order to the simulator.
 
-```text
-                    React Frontend
-                          │
-                          │ HTTP / JSON
-                          ▼
-                ┌────────────────────┐
-                │   Express Server   │
-                └─────────┬──────────┘
-                          │
-          ┌───────────────┼────────────────┐
-          │               │                │
-          ▼               ▼                ▼
-    ┌──────────┐    ┌───────────┐   ┌────────────┐
-    │ AI Agent │    │  Catalog  │   │   Orders   │
-    └────┬─────┘    └───────────┘   └─────┬──────┘
-         │                                  │
-         ▼                                  ▼
-    ┌──────────┐                     ┌─────────────┐
-    │ Ranking  │                     │Policy Engine│
-    └──────────┘                     └──────┬──────┘
-                                            │
-                                     Approval Gate
-                                            │
-                                            ▼
-                                     ┌────────────┐
-                                     │  Razorpay  │
-                                     │ Test Mode  │
-                                     └────────────┘
-                                            │
-                                            ▼
-                                     ┌────────────┐
-                                     │ Audit Log  │
-                                     └────────────┘
-```
+## State and storage
 
-1. **Catalog Service**: Product catalog, category filtering, stock tracking, and price lookup.
-2. **Ranking Engine**: Deterministic backend formula calculating match scores based on price, ratings, and user review count:
-   $$\text{Final Score} = (\text{Rating}/5 \times 100 \times 0.60) + (\text{NormalizedPriceScore} \times 0.40) + \text{ReviewBonus}$$
-3. **Policy Engine**: Security & safety guardrails:
-   - Maximum transaction limit ($\le ₹2,000$).
-   - Maximum item quantity ($\le 2$).
-   - Price verification check (detects price staleness / tampering).
-   - Stock sufficiency & explicit user approval requirement.
-4. **Order Service & State Machine**:
-   - Manages transitions: `APPROVAL_REQUIRED` $\rightarrow$ `APPROVED` $\rightarrow$ `PAYMENT_PENDING` $\rightarrow$ `PAID`.
-   - Stores immutable `unit_price` snapshots at purchase time.
-5. **Payment Service**: Razorpay Node SDK integration in Test Mode with HMAC-SHA256 signature verification and test mock fallback.
-6. **Audit Service**: Comprehensive audit trail recording every state change, decision actor (`USER`, `AI_AGENT`, `BACKEND_POLICY`, `RAZORPAY`), and JSON metadata.
+A draft starts at `APPROVAL_REQUIRED`. Approval moves it to `APPROVED`, while rejection moves it to `CANCELLED`. Checkout creates a matching pending transaction and moves the order to `PAYMENT_PENDING`. Read the verification response's `success` and `status` fields to distinguish `PAID` from `PAYMENT_FAILED`.
 
----
+The [database helper](src/db/connection.js) queues standalone statements and transactions on one SQLite connection. A confirmation updates the pending transaction, order and stock in one commit. A stock failure rolls back those writes. Audit records are written separately.
 
-## 🚀 Getting Started
-
-### 1. Installation
-```bash
-cd backend
-npm install
-```
-
-### 2. Environment Configuration (`.env`)
-```env
-PORT=5000
-NODE_ENV=development
-MAX_TRANSACTION_LIMIT=2000
-MAX_ITEM_QUANTITY=2
-RAZORPAY_KEY_ID=rzp_test_your_key
-RAZORPAY_KEY_SECRET=your_secret
-```
-
-### 3. Run Development Server
-```bash
-npm run dev
-# Server runs on http://localhost:5000
-```
-
-### 4. Run Comprehensive Verification Test Suite
-```bash
-npm test
-# Executes 15 test assertions covering end-to-end flow
-```
-
----
-
-## 📡 REST API Reference
+## REST API reference
 
 | Endpoint | Method | Description |
 |---|---|---|
@@ -101,6 +24,7 @@ npm test
 | `/api/products/search` | `POST` | Filter products by category, maxPrice, minRating |
 | `/api/products/recommend` | `POST` | Calculate deterministic product ranking scores |
 | `/api/agent/chat` | `POST` | Send natural language prompt to AI Agent |
+| `/api/orders` | `GET` | Latest 100 demo orders with item summaries |
 | `/api/orders` | `POST` | Create order draft (performs Policy Engine checks) |
 | `/api/orders/:id` | `GET` | Get order status, items, and audit history |
 | `/api/orders/:id/approve` | `POST` | User approves order draft for payment |

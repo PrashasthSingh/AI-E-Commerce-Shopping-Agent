@@ -7,13 +7,15 @@ import { Audit } from './pages/Audit';
 export default function App() {
   const [activeTab, setActiveTab] = useState('shopping'); // shopping | orders | audit
 
-  const handleViewAudit = () => {
+  const [auditOrder, setAuditOrder] = useState('');
+  const handleViewAudit = (orderId) => {
+    setAuditOrder(orderId || '');
     setActiveTab('audit');
   };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <Navbar activeTab={activeTab} setActiveTab={tab => { setAuditOrder(''); setActiveTab(tab); }} />
 
       <main style={{ flex: 1, paddingBottom: '40px' }}>
         {activeTab === 'shopping' && (
@@ -21,11 +23,11 @@ export default function App() {
         )}
 
         {activeTab === 'orders' && (
-          <Orders onViewOrderAudit={() => setActiveTab('audit')} />
+          <Orders onViewOrderAudit={handleViewAudit} />
         )}
 
         {activeTab === 'audit' && (
-          <Audit />
+          <Audit initialOrderId={auditOrder} />
         )}
       </main>
 
@@ -36,7 +38,7 @@ export default function App() {
         fontSize: '0.75rem',
         color: '#64748b'
       }}>
-        QuickCart AI Commerce • Autonomous Agent with Backend Policy Guardrails & Razorpay Test Integration
+        QuickCart AI Commerce • Catalog recommendations and simulated checkout
       </footer>
     </div>
   );
