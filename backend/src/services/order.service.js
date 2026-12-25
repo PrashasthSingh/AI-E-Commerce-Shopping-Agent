@@ -1,4 +1,5 @@
-const { run, get, all } = require('../db/connection');
+const { randomUUID } = require('node:crypto');
+const { run, get, all, transaction } = require('../db/connection');
 const PolicyService = require('./policy.service');
 const CatalogService = require('./catalog.service');
 const AuditService = require('./audit.service');
@@ -22,20 +23,22 @@ class OrderService {
     }
 
     const { product, totalAmount } = policyResult;
-    const orderId = 'ORD_' + Date.now();
-    const itemId = 'ITEM_' + Date.now();
+    const orderId = 'ORD_' + randomUUID().replaceAll('-', '');
+    const itemId = 'ITEM_' + randomUUID();
 
     // 2. Create Order & Order Item in DB
-    await run(
-      `INSERT INTO orders (id, user_id, status, total_amount, currency) VALUES (?, ?, ?, ?, ?)`,
-      [orderId, userId, 'APPROVAL_REQUIRED', totalAmount, product.currency || 'INR']
-    );
+    await transaction(async write => {
+      await write(
+        `INSERT INTO orders (id, user_id, status, total_amount, currency) VALUES (?, ?, ?, ?, ?)`,
+        [orderId, userId, 'APPROVAL_REQUIRED', totalAmount, product.currency || 'INR']
+      );
 
-    // Save snapshot of current price!
-    await run(
-      `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?, ?)`,
-      [itemId, orderId, product.id, quantity, product.price, totalAmount]
-    );
+      // Save snapshot of current price!
+      await write(
+        `INSERT INTO order_items (id, order_id, product_id, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?, ?)`,
+        [itemId, orderId, product.id, quantity, product.price, totalAmount]
+      );
+    });
 
     // 3. Write Audit Logs
     await AuditService.log(orderId, 'ORDER_CREATED', 'BACKEND', {
@@ -103,7 +106,11 @@ class OrderService {
       throw new Error(`Order cannot be approved from current state '${order.status}'`);
     }
 
-    await run(`UPDATE orders SET status = 'APPROVED', updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [orderId]);
+    const update = await run(
+      "UPDATE orders SET status = 'APPROVED', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'APPROVAL_REQUIRED'",
+      [orderId]
+    );
+    if (!update.changes) throw new Error('Order state no longer permits this action');
 
     await AuditService.log(orderId, 'USER_APPROVED', 'USER', {
       orderId,
@@ -125,7 +132,11 @@ class OrderService {
     const order = await get(`SELECT * FROM orders WHERE id = ?`, [orderId]);
     if (!order) throw new Error(`Order ${orderId} not found`);
 
-    await run(`UPDATE orders SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [orderId]);
+    const update = await run(
+      "UPDATE orders SET status = 'CANCELLED', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'APPROVAL_REQUIRED'",
+      [orderId]
+    );
+    if (!update.changes) throw new Error('Order state no longer permits this action');
 
     await AuditService.log(orderId, 'USER_REJECTED', 'USER', {
       orderId,

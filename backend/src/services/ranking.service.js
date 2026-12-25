@@ -5,8 +5,8 @@ class RankingService {
    * Rank products deterministically based on price, rating, and review count
    * @param {object} criteria { category, maxPrice, preference: { priceWeight, ratingWeight } }
    */
-  static async recommendProduct({ category, maxPrice, minRating, query, preference } = {}) {
-    const products = await CatalogService.searchProducts({ category, maxPrice, minRating, query });
+  static async recommendProduct({ category, maxPrice, minRating, query, keywords, preference } = {}) {
+    const products = await CatalogService.searchProducts({ category, maxPrice, minRating, query, keywords });
     if (!products || products.length === 0) {
       return { recommendation: null, rankedProducts: [], reason: 'No matching products found within parameters.' };
     }
@@ -39,7 +39,7 @@ class RankingService {
 
       return {
         ...product,
-        score: finalScore,
+        score: Math.min(100, finalScore),
         scoreBreakdown: {
           ratingScore: parseFloat(ratingScore.toFixed(1)),
           priceScore: parseFloat(priceScore.toFixed(1)),

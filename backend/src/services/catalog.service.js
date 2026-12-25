@@ -9,7 +9,7 @@ class CatalogService {
     return await get(`SELECT * FROM products WHERE id = ?`, [id]);
   }
 
-  static async searchProducts({ category, maxPrice, minRating, query } = {}) {
+  static async searchProducts({ category, maxPrice, minRating, query, keywords = [] } = {}) {
     let sql = `SELECT * FROM products WHERE stock > 0`;
     const params = [];
 
@@ -29,6 +29,11 @@ class CatalogService {
       sql += ` AND (LOWER(name) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?))`;
       const q = `%${query}%`;
       params.push(q, q);
+    }
+
+    for (const keyword of keywords) {
+      sql += " AND instr(' ' || replace(replace(lower(name || ' ' || coalesce(description,'')), '.', ' '), ',', ' ') || ' ', ?) > 0";
+      params.push(' ' + keyword + ' ');
     }
 
     sql += ` ORDER BY rating DESC, price ASC`;

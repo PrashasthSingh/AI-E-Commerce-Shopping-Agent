@@ -1,3 +1,4 @@
+const env = require('../config/env');
 const tools = require('./tools');
 const AuditService = require('../services/audit.service');
 
@@ -11,29 +12,23 @@ class AIAgent {
 
     const lower = userMessage.toLowerCase();
 
-    // Extract price intent (e.g., "under 2000", "under ₹2000", "below 1500")
-    let maxPrice = null;
-    const priceMatch = lower.match(/(?:under|below|less than|max|\u20b9|\$)\s*(\d+)/i) || lower.match(/(\d+)\s*(?:rs|rupees|inr)/i);
-    if (priceMatch && priceMatch[1]) {
-      maxPrice = parseFloat(priceMatch[1]);
-    }
+    const budget = lower.match(/(?:under|below|less than|max(?:imum)?|up to|₹|rs\.?|inr)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)/)
+      || lower.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:rs|rupees|inr)\b/);
+    const maxPrice = budget ? Number(budget[1].replaceAll(',', '')) : null;
 
-    // Extract category intent
-    let category = null;
-    if (lower.includes('headphone') || lower.includes('earbud') || lower.includes('audio') || lower.includes('earphone')) {
-      category = 'audio';
-    } else if (lower.includes('watch') || lower.includes('wearable') || lower.includes('fitness')) {
-      category = 'wearables';
-    } else if (lower.includes('keyboard') || lower.includes('mouse') || lower.includes('accessory') || lower.includes('accessories')) {
-      category = 'accessories';
-    }
-
-    // Extract query keywords
-    let query = null;
-    if (!category) {
-      if (lower.includes('wireless')) query = 'wireless';
-      if (lower.includes('gaming')) query = 'gaming';
-    }
+    // Keep the requested item within a broad category (e.g. mouse vs keyboard).
+    const match = [
+      [/headphone/, 'audio', 'headphone'],
+      [/earbud|earphone/, 'audio', 'earbud'],
+      [/watch|wearable|fitness/, 'wearables', 'watch'],
+      [/keyboard/, 'accessories', 'keyboard'],
+      [/mouse|mice/, 'accessories', 'mouse'],
+      [/audio/, 'audio', null],
+      [/accessor/, 'accessories', null],
+    ].find(([pattern]) => pattern.test(lower));
+    const category = match?.[1] ?? null;
+    const query = match?.[2] ?? lower.match(/\b(wireless|gaming)\b/)?.[1] ?? null;
+    const keywords = lower.match(/\b(wireless|wired|gaming|mechanical|bluetooth)\b/g) ?? [];
 
     await AuditService.log(null, 'AI_INTENT_EXTRACTED', 'AI_AGENT', {
       extractedCategory: category,
@@ -44,7 +39,7 @@ class AIAgent {
     // Step 1: Call recommend_product tool
     await AuditService.log(null, 'CATALOG_SEARCHED', 'AI_AGENT', { category, maxPrice, query });
 
-    const recommendationResult = await tools.recommend_product.execute({ category, maxPrice, query });
+    const recommendationResult = await tools.recommend_product.execute({ category, maxPrice, query, keywords });
 
     if (!recommendationResult || !recommendationResult.recommendation) {
       return {
@@ -65,7 +60,8 @@ class AIAgent {
     });
 
     // Check if user specifically asks to "buy", "order", "purchase"
-    const isBuyIntent = lower.includes('buy') || lower.includes('order') || lower.includes('purchase') || lower.includes('get me');
+    const isBuyIntent = /\b(buy|order|purchase|get me)\b/.test(lower)
+      && !/\b(no|not|never|don['’]?t|without|cancel|avoid)\b/.test(lower);
 
     if (isBuyIntent) {
       // Step 2: Create Order draft safely using tool
@@ -89,10 +85,14 @@ class AIAgent {
             name: rec.name,
             price: rec.price,
             rating: rec.rating,
+            reviewCount: rec.reviewCount,
+            score: rec.score,
           },
+          spendingLimit: env.maxTransactionLimit,
           recommendationReason: recommendationResult.reason,
         };
       } catch (err) {
+        if (!err.message.startsWith('Order blocked by safety policy')) throw err;
         return {
           message: `I recommended **${rec.name}** (₹${rec.price}), but creating the order was blocked by policy: ${err.message}`,
           action: 'ORDER_BLOCKED',
@@ -111,9 +111,10 @@ class AIAgent {
         name: rec.name,
         price: rec.price,
         rating: rec.rating,
-        reviewCount: rec.reviewCount || rec.review_count || 1240,
+        reviewCount: rec.reviewCount,
         score: rec.score,
       },
+      spendingLimit: env.maxTransactionLimit,
       recommendationReason: recommendationResult.reason,
     };
   }
