@@ -69,7 +69,7 @@ export function Audit({ initialOrderId = '' }) {
         <span style={{ fontSize: '0.85rem', color: '#94a3b8', fontWeight: 600 }}>Filter by Order ID:</span>
         <input
           type="text"
-          placeholder="e.g. ORD_1788240236136"
+          placeholder="Paste an order ID"
           value={filterOrderId}
           onChange={(e) => refresh(e.target.value)}
           style={{

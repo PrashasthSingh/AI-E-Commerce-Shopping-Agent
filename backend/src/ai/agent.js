@@ -34,7 +34,17 @@ class AIAgent {
       extractedCategory: category,
       extractedMaxPrice: maxPrice,
       extractedQuery: query,
+      keywords,
     });
+
+    // Ask for a supported item instead of silently ordering an unrelated SKU.
+    if (!category && !/\b(products?|items?|catalog|options?|recommendations?)\b/.test(lower)) {
+      return {
+        action: 'NO_MATCH',
+        message: 'Please choose headphones, earbuds, a watch, a keyboard or a mouse.',
+        products: [],
+      };
+    }
 
     // Step 1: Call recommend_product tool
     await AuditService.log(null, 'CATALOG_SEARCHED', 'AI_AGENT', { category, maxPrice, query });
@@ -61,7 +71,7 @@ class AIAgent {
 
     // Check if user specifically asks to "buy", "order", "purchase"
     const isBuyIntent = /\b(buy|order|purchase|get me)\b/.test(lower)
-      && !/\b(no|not|never|don['’]?t|without|cancel|avoid)\b/.test(lower);
+      && !/\b(status|history|track|no|not|never|don['’]?t|without|cancel|avoid)\b/.test(lower);
 
     if (isBuyIntent) {
       // Step 2: Create Order draft safely using tool

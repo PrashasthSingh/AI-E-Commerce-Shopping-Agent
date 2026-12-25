@@ -109,7 +109,7 @@ export function Navbar({ activeTab, setActiveTab }) {
           </button>
         </nav>
 
-        {/* Razorpay Test Mode Badge */}
+        {/* Demo checkout Badge */}
         <div className="pill-badge badge-emerald" style={{ padding: '6px 14px', fontSize: '0.75rem' }}>
           <ShieldCheck size={14} />
           Razorpay Test Mode

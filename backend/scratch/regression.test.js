@@ -54,6 +54,21 @@ test('a negated purchase request does not create a draft', async () => {
   const reply = await post('agent/chat', { message: 'Show me headphones, do not buy' });
   assert.equal(reply.action, 'RECOMMEND_PRODUCT');
 });
+test('an unsupported item cannot create an unrelated order', async () => {
+  const reply = await post('agent/chat', { message: 'Buy a laptop under ₹2,000' });
+  assert.equal(reply.action, 'NO_MATCH');
+  assert.equal(reply.orderId, undefined);
+});
+test('the spending cap blocks a wired headphone draft', async () => {
+  const reply = await post('agent/chat', { message: 'Buy wired headphones' });
+  assert.equal(reply.action, 'ORDER_BLOCKED');
+  assert.match(reply.error, /spending threshold/);
+});
+test('a pending draft cannot initiate payment before approval', async () => {
+  const { order } = await post('orders', { productId: 'P002' });
+  await assert.rejects(post('payments/create', { orderId: order.orderId }), /APPROVED/);
+  assert.equal(await status(order.orderId), 'APPROVAL_REQUIRED');
+});
 test('invalid item quantities are rejected', async () => {
   for (const quantity of [0, -1, 0.5, null, '1']) {
     await assert.rejects(post('orders', { productId: 'P001', quantity }), /quantity/i);

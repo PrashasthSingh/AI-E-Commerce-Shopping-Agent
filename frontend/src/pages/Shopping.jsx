@@ -26,7 +26,7 @@ export function Shopping({ onViewAudit }) {
 
   const handleSendPrompt = async (inputPrompt) => {
     const text = inputPrompt || prompt;
-    if (!text.trim() || busy || stage === 'approval') return;
+    if (!text.trim() || busy || currentOrder || stage === 'approval') return;
 
     setError(null);
     setStage('thinking');
@@ -183,7 +183,7 @@ export function Shopping({ onViewAudit }) {
               placeholder='e.g., "Find good wireless headphones under ₹2,000"'
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              disabled={busy || stage === 'thinking' || stage === 'approval'}
+              disabled={busy || !!currentOrder || stage === 'thinking' || stage === 'approval'}
               style={{
                 width: '100%',
                 background: 'transparent',

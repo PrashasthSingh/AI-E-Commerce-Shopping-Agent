@@ -19,6 +19,10 @@ test('shop, decline, retry with a new order, and view the matching audit', async
   const click = name => page.getByRole('button', { name }).click();
   const visible = text => page.getByText(text, { exact: true }).waitFor();
   await page.goto('http://127.0.0.1:4173/');
+  await page.getByRole('textbox').fill('Buy wired headphones');
+  await click('Find for me');
+  await page.getByText(/exceeds maximum spending threshold/).waitFor();
+  await click('Start New Search');
   for (const success of [false, true]) {
     await click(/Wireless headphones under/);
     await visible('Wireless Over-Ear Headphones');
