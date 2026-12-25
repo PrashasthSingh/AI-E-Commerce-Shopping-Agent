@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Star, ChevronDown, ChevronUp, Check, Award, ArrowRight, ShieldCheck } from 'lucide-react';
 
-export function RecommendationCard({ recommendation, onProceedToPurchase }) {
+export function RecommendationCard({ recommendation, busy, onProceedToPurchase }) {
   const [showReasoning, setShowReasoning] = useState(false);
 
   if (!recommendation || !recommendation.product) return null;
 
   const { product, recommendationReason } = recommendation;
-  const score = recommendation.product.score || 89.2;
+  const score = product.score ?? 0;
   const formattedPrice = `₹${product.price.toLocaleString('en-IN')}`;
 
   return (
@@ -56,7 +56,7 @@ export function RecommendationCard({ recommendation, onProceedToPurchase }) {
               </span>
             </div>
             <span style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-              ({product.reviewCount || 1240} reviews)
+              ({product.reviewCount ?? 0} reviews)
             </span>
           </div>
 
@@ -119,11 +119,11 @@ export function RecommendationCard({ recommendation, onProceedToPurchase }) {
           <div className="animate-fade-in" style={{ padding: '16px 0', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: '#cbd5e1' }}>
               <Check size={16} color="#10b981" />
-              <span><strong>Price Balance:</strong> {formattedPrice} fits comfortably within budget.</span>
+              <span><strong>Price Balance:</strong> {formattedPrice} is the listed catalog price.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: '#cbd5e1' }}>
               <Check size={16} color="#10b981" />
-              <span><strong>Customer Confidence:</strong> High rating of {product.rating}/5 from {product.reviewCount || 1240} verified buyers.</span>
+              <span><strong>Customer Confidence:</strong> High rating of {product.rating}/5 from {product.reviewCount ?? 0} reviews.</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: '#cbd5e1' }}>
               <Check size={16} color="#10b981" />
@@ -135,7 +135,7 @@ export function RecommendationCard({ recommendation, onProceedToPurchase }) {
 
       {/* Action Button */}
       <button
-        onClick={onProceedToPurchase}
+        disabled={busy} onClick={onProceedToPurchase}
         className="btn-primary"
         style={{ width: '100%', padding: '14px', fontSize: '0.95rem' }}
       >

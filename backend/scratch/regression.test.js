@@ -81,6 +81,15 @@ test('two confirmations decrement stock once and a paid order cannot be cancelle
   await assert.rejects(post('orders/' + payment.orderId + '/reject'), /state|cancel|reject/i);
   assert.equal(await status(payment.orderId), 'PAID');
 });
+test('recent orders include the actual item and the selected order has its own audit', async () => {
+  const { orderId } = await checkout();
+  const base = 'http://127.0.0.1:' + server.address().port + '/api';
+  const { orders } = await (await fetch(base + '/orders')).json();
+  assert.equal(orders[0].id, orderId);
+  assert.equal(orders[0].items[0].product_name, 'Wireless Over-Ear Headphones');
+  const { logs } = await (await fetch(base + '/audit/order/' + orderId)).json();
+  assert.ok(logs.length > 0 && logs.every(log => log.order_id === orderId));
+});
 test('stock exhaustion rolls the entire confirmation back', async () => {
   const payment = await checkout();
   await run("UPDATE products SET stock=0 WHERE id='P001'");

@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
-import { CheckCircle2, AlertTriangle, Loader2, ShieldCheck, History, ArrowRight, RefreshCw } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Loader2, ShieldCheck, History, ArrowRight } from 'lucide-react';
 
-export function PaymentModal({ status, orderId, amount, paymentInfo, onSimulateSuccess, onSimulateFailure, onViewAudit, onClose }) {
+export function PaymentModal({ status, orderId, amount, paymentInfo, busy, onSimulateSuccess, onSimulateFailure, onViewAudit, onClose }) {
   useEffect(() => {
     if (status === 'success') {
       try {
@@ -11,7 +11,7 @@ export function PaymentModal({ status, orderId, amount, paymentInfo, onSimulateS
           spread: 70,
           origin: { y: 0.6 }
         });
-      } catch (e) {
+      } catch {
         // Fallback if canvas-confetti unavailable
       }
     }
@@ -34,7 +34,21 @@ export function PaymentModal({ status, orderId, amount, paymentInfo, onSimulateS
       <div className="glass-panel-glow animate-fade-in" style={{ padding: '32px', maxWidth: '480px', width: '100%', textAlign: 'center' }}>
         
         {/* State 1: Processing */}
-        {status === 'processing' && (
+        {status === 'unknown' && (
+          <div role="alert">
+            <h3>Payment status unavailable</h3>
+            <p>Check the order history before starting another checkout.</p>
+            <button onClick={onViewAudit} className="btn-primary">View order audit</button>
+          </div>
+        )}
+        {status === 'processing' && !paymentInfo?.simulated && (
+          <div>
+            <h3>Provider checkout pending</h3>
+            <p>This demo UI only simulates payments with the mock configuration.</p>
+            <button onClick={onClose} className="btn-secondary">Close</button>
+          </div>
+        )}
+        {status === 'processing' && paymentInfo?.simulated && (
           <div>
             <div style={{
               width: '64px',
@@ -50,10 +64,10 @@ export function PaymentModal({ status, orderId, amount, paymentInfo, onSimulateS
             </div>
 
             <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#f8fafc', marginBottom: '8px' }}>
-              Razorpay Test Payment
+              Simulated payment
             </h3>
             <p style={{ fontSize: '0.85rem', color: '#94a3b8', marginBottom: '24px' }}>
-              Initiating secure test transaction for <strong>₹{amount?.toLocaleString('en-IN')}</strong>...
+              Choose a test outcome for <strong>₹{amount?.toLocaleString('en-IN')}</strong>...
             </p>
 
             {/* Test Mode Simulator Buttons */}
@@ -63,7 +77,7 @@ export function PaymentModal({ status, orderId, amount, paymentInfo, onSimulateS
               </span>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <button
-                  onClick={onSimulateSuccess}
+                  disabled={busy} onClick={onSimulateSuccess}
                   className="btn-primary"
                   style={{ padding: '10px', fontSize: '0.8rem', background: '#10b981' }}
                 >
@@ -72,7 +86,7 @@ export function PaymentModal({ status, orderId, amount, paymentInfo, onSimulateS
                 </button>
 
                 <button
-                  onClick={onSimulateFailure}
+                  disabled={busy} onClick={onSimulateFailure}
                   className="btn-secondary"
                   style={{ padding: '10px', fontSize: '0.8rem', borderColor: '#f43f5e', color: '#fda4af' }}
                 >
@@ -161,25 +175,10 @@ export function PaymentModal({ status, orderId, amount, paymentInfo, onSimulateS
               The payment attempt was declined or cancelled.
             </p>
 
-            <div style={{ background: 'rgba(244, 63, 94, 0.05)', border: '1px solid rgba(244, 63, 94, 0.2)', padding: '16px', borderRadius: '12px', textAlign: 'left', marginBottom: '24px', fontSize: '0.8rem' }}>
-              <div style={{ color: '#6ee7b7', fontWeight: 600, marginBottom: '6px' }}>
-                ✓ No duplicate payment was attempted
-              </div>
-              <div style={{ color: '#6ee7b7', fontWeight: 600, marginBottom: '10px' }}>
-                ✓ Order has not been confirmed
-              </div>
-              <div style={{ color: '#94a3b8', fontSize: '0.75rem', borderTop: '1px dashed rgba(255, 255, 255, 0.1)', paddingTop: '8px' }}>
-                Reason: Razorpay payment authorization declined. You can safely retry or cancel.
-              </div>
-            </div>
-
             <div style={{ display: 'flex', gap: '10px' }}>
-              <button onClick={onClose} className="btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
-                Cancel
-              </button>
-              <button onClick={onSimulateSuccess} className="btn-primary" style={{ flex: 2 }}>
-                <RefreshCw size={16} />
-                Try Again
+              <button onClick={onClose} className="btn-secondary">New search</button>
+              <button onClick={onViewAudit} className="btn-primary">
+                View order audit
               </button>
             </div>
           </div>

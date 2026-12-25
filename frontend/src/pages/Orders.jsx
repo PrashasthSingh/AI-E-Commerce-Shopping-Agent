@@ -6,36 +6,22 @@ export function Orders({ onViewOrderAudit }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchOrders = async () => {
-    setLoading(true);
-    try {
-      // Fetch audit logs to compile list of recent order IDs
-      const auditData = await api.getAuditLogs();
-      const logs = auditData.logs || [];
-      
-      const orderIds = [...new Set(logs.map(l => l.order_id).filter(Boolean))];
-      
-      const fetchedOrders = [];
-      for (const id of orderIds) {
-        try {
-          const res = await api.getOrderById(id);
-          if (res.order) fetchedOrders.push(res.order);
-        } catch (e) {
-          // ignore error for single order
-        }
-      }
-
-      setOrders(fetchedOrders);
-    } catch (err) {
-      console.error('Failed to fetch orders:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  const [revision, setRevision] = useState(0);
+  const [error, setError] = useState('');
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    let current = true;
+    api.getOrders()
+      .then(data => { if (current) setOrders(data.orders); })
+      .catch(err => { if (current) setError(err.message); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [revision]);
+
+  const fetchOrders = () => {
+    setLoading(true);
+    setError('');
+    setRevision(value => value + 1);
+  };
 
   const getStatusBadge = (status) => {
     switch (status) {
@@ -63,7 +49,7 @@ export function Orders({ onViewOrderAudit }) {
             TRANSACTION REPOSITORY
           </div>
           <h2 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#f8fafc', letterSpacing: '-0.02em' }}>
-            Your Orders
+            Recent demo orders
           </h2>
           <p style={{ fontSize: '0.85rem', color: '#94a3b8' }}>
             List of transactions requested and executed by the AI Agent.
@@ -77,7 +63,7 @@ export function Orders({ onViewOrderAudit }) {
       </div>
 
       {/* Orders List */}
-      {loading ? (
+      {error ? <p role="alert">{error}</p> : loading ? (
         <div style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
           Loading orders history...
         </div>
@@ -98,7 +84,7 @@ export function Orders({ onViewOrderAudit }) {
                     {getStatusBadge(order.status)}
                   </div>
                   <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                    Created: {new Date(order.created_at).toLocaleString('en-IN')}
+                    Created: {new Date(order.created_at.replace(' ', 'T') + 'Z').toLocaleString('en-IN')}
                   </span>
                 </div>
 

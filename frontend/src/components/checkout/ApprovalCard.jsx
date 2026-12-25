@@ -1,11 +1,10 @@
 import React from 'react';
 import { ShieldAlert, CheckCircle2, Lock, XCircle, ArrowRight } from 'lucide-react';
 
-export function ApprovalCard({ order, product, onApprove, onReject, isApproving }) {
+export function ApprovalCard({ order, product, spendingLimit, onApprove, onReject, isApproving }) {
   if (!product) return null;
 
   const totalAmount = order?.amount || product.price;
-  const spendingLimit = 2000;
   const remainingBudget = spendingLimit - totalAmount;
 
   return (
@@ -48,7 +47,7 @@ export function ApprovalCard({ order, product, onApprove, onReject, isApproving 
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', color: '#94a3b8', marginBottom: '14px' }}>
           <span>Quantity: 1</span>
-          <span>Order Draft ID: {order?.orderId || 'ORD_DRAFT'}</span>
+          <span>Order Draft ID: {order.orderId}</span>
         </div>
 
         {/* Spending Limit Meter */}
@@ -94,7 +93,7 @@ export function ApprovalCard({ order, product, onApprove, onReject, isApproving 
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', color: '#cbd5e1' }}>
             <CheckCircle2 size={16} color="#10b981" />
-            <span>Stock In Stock</span>
+            <span>Stock available</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8rem', color: '#cbd5e1' }}>
             <CheckCircle2 size={16} color="#10b981" />
@@ -107,11 +106,12 @@ export function ApprovalCard({ order, product, onApprove, onReject, isApproving 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px' }}>
         <button
           onClick={onReject}
+          disabled={isApproving}
           className="btn-secondary"
           style={{ justifyContent: 'center' }}
         >
           <XCircle size={16} color="#f43f5e" />
-          Reject
+          {order.status === 'APPROVED' ? 'Close' : 'Reject'}
         </button>
 
         <button

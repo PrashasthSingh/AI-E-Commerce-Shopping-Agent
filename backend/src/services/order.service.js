@@ -74,6 +74,24 @@ class OrderService {
     };
   }
 
+  static async listRecent() {
+    const rows = await all(`
+      SELECT o.id, o.status, o.created_at, o.total_amount, p.name AS product_name,
+             i.quantity, i.total_price
+      FROM (SELECT id, status, created_at, total_amount, rowid AS seq FROM orders
+            ORDER BY rowid DESC LIMIT 100) o
+      JOIN order_items i ON i.order_id = o.id
+      JOIN products p ON p.id = i.product_id
+      ORDER BY o.seq DESC, i.rowid
+    `);
+    const orders = new Map();
+    for (const { product_name, quantity, total_price, ...order } of rows) {
+      if (!orders.has(order.id)) orders.set(order.id, { ...order, items: [] });
+      orders.get(order.id).items.push({ product_name, quantity, total_price });
+    }
+    return [...orders.values()];
+  }
+
   static async getOrderById(orderId) {
     const order = await get(`SELECT * FROM orders WHERE id = ?`, [orderId]);
     if (!order) return null;
